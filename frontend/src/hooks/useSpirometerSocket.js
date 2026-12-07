@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || '';
+const SOCKET_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (API_URL ? API_URL.replace(/\/api\/?$/, '') : 'http://localhost:5000');
 
 export function useSpirometerSocket(token, onNewReading, onStatusChange) {
   const [socketStatus, setSocketStatus] = useState('disconnected');
@@ -29,6 +32,9 @@ export function useSpirometerSocket(token, onNewReading, onStatusChange) {
       socket = io(SOCKET_URL, {
         auth: { token },
         transports: ['polling', 'websocket'],
+        rememberUpgrade: false,
+        timeout: 20000,
+        withCredentials: true,
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
@@ -48,7 +54,9 @@ export function useSpirometerSocket(token, onNewReading, onStatusChange) {
       });
 
       socket.on('connect_error', () => {
-        setSocketStatus('error');
+        if (!socket?.connected) {
+          setSocketStatus('error');
+        }
       });
 
       socket.on('spirometer:newReading', (payload) => {

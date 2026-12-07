@@ -1,22 +1,18 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
+const { corsOptions } = require('../config/cors');
 
 let ioInstance = null;
 const connectedUsers = new Map(); // userId -> Set<socketId>
 
 function initSocket(httpServer) {
-  const allowedOrigins = [
-    process.env.CLIENT_URL,
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-  ].filter(Boolean);
-
   ioInstance = new Server(httpServer, {
-    cors: {
-      origin: allowedOrigins,
-      methods: ['GET', 'POST'],
-      credentials: true,
-    },
+    cors: corsOptions,
+    allowEIO3: true,
+    perMessageDeflate: false,
+    httpCompression: false,
+    pingTimeout: 60000,
+    pingInterval: 25000,
   });
 
   ioInstance.use((socket, next) => {

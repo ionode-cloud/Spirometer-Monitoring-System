@@ -6,6 +6,7 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const connectDB = require('./config/db');
+const { corsOptions } = require('./config/cors');
 const authRoutes = require('./routes/authRoutes');
 const spirometerRoutes = require('./routes/spirometerRoutes');
 const sensorRoutes = require('./routes/sensorRoutes');
@@ -15,14 +16,11 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const app = express();
 const server = http.createServer(app);
 
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+// Trust reverse proxy headers (required for HTTPS / WebSocket behind cloud proxies)
+app.set('trust proxy', 1);
 
-app.use(
-  cors({
-    origin: allowedOrigin,
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
