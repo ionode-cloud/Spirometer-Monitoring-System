@@ -8,6 +8,7 @@ import ReadingHistoryTable from '../components/ReadingHistoryTable';
 
 export default function DashboardPage({
   latestReading,
+  chamberReading,
   readings,
   filteredReadings,
   analysis,
@@ -37,7 +38,7 @@ export default function DashboardPage({
 
       <SummaryCards latestReading={latestReading} />
 
-      <ThreeChamberVisualizer latestReading={latestReading} />
+      <ThreeChamberVisualizer latestReading={chamberReading} />
 
       <PerformanceChart readings={readings} />
 
@@ -46,7 +47,7 @@ export default function DashboardPage({
       <ReadingHistoryTable
         readings={filteredReadings}
         searchQuery={searchQuery}
-        limit={6}
+        defaultPageSize={6}
         title="Recent Spirometer Readings"
       />
     </div>

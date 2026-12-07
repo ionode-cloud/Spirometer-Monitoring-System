@@ -16,6 +16,8 @@ import HistoryPage from './pages/HistoryPage';
 
 const VALID_TABS = ['dashboard', 'analysis', 'history'];
 const TAB_STORAGE_KEY = 'spirometer_active_tab';
+const CHAMBER_FRESHNESS_MS = 30000;
+const ALERT_DURATION_MS = 30000;
 
 function resolveInitialTab() {
   const pathTab = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -32,6 +34,7 @@ function AuthenticatedApp() {
   const [activeTab, setActiveTab] = useState(resolveInitialTab);
   const [readings, setReadings] = useState([]);
   const [latestReading, setLatestReading] = useState(null);
+  const [chamberReading, setChamberReading] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [monitoringActive, setMonitoringActive] = useState(user?.monitoringActive !== false);
   const [updatingMonitoring, setUpdatingMonitoring] = useState(false);
@@ -41,6 +44,7 @@ function AuthenticatedApp() {
   const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState('');
   const latestReadingIdRef = useRef(null);
+  const chamberLiveExpiresAtRef = useRef(0);
 
   useEffect(() => {
     latestReadingIdRef.current = latestReading?._id || null;
@@ -57,7 +61,20 @@ function AuthenticatedApp() {
         fetchSensorStatus(),
       ]);
       setReadings(readingsRes.readings || []);
-      setLatestReading(latestRes.reading || null);
+      const loadedLatest = latestRes.reading || null;
+      setLatestReading(loadedLatest);
+      if (loadedLatest?.recordedAt) {
+        const ageMs = Date.now() - new Date(loadedLatest.recordedAt).getTime();
+        if (ageMs < CHAMBER_FRESHNESS_MS) {
+          chamberLiveExpiresAtRef.current =
+            new Date(loadedLatest.recordedAt).getTime() + CHAMBER_FRESHNESS_MS;
+          setChamberReading(loadedLatest);
+        } else {
+          setChamberReading(null);
+        }
+      } else {
+        setChamberReading(null);
+      }
       setAnalysis(analysisRes.analysis || null);
       if (typeof sensorStatusRes?.monitoringActive === 'boolean') {
         setMonitoringActive(sensorStatusRes.monitoringActive);
@@ -76,7 +93,9 @@ function AuthenticatedApp() {
   const handleIncomingReading = useCallback((payload) => {
     if (!payload?.reading) return;
     latestReadingIdRef.current = payload.reading._id;
+    chamberLiveExpiresAtRef.current = Date.now() + CHAMBER_FRESHNESS_MS;
     setLatestReading(payload.reading);
+    setChamberReading(payload.reading);
     if (payload.analysis) {
       setAnalysis(payload.analysis);
     }
@@ -89,6 +108,7 @@ function AuthenticatedApp() {
     setIsNewAlert(true);
   }, []);
 
+  // Show recommendation alert for 30 seconds then remove
   useEffect(() => {
     if (!latestReading?._id || alertDismissed || !isNewAlert) {
       return undefined;
@@ -97,10 +117,29 @@ function AuthenticatedApp() {
     const timer = setTimeout(() => {
       setAlertDismissed(true);
       setIsNewAlert(false);
-    }, 10000);
+    }, ALERT_DURATION_MS);
 
     return () => clearTimeout(timer);
   }, [latestReading?._id, alertDismissed, isNewAlert]);
+
+  // Clear Three-Chamber Spirometer Monitoring display if no new reading arrives for 30 seconds
+  useEffect(() => {
+    if (!chamberReading?._id) {
+      return undefined;
+    }
+
+    const remainingMs = Math.max(0, chamberLiveExpiresAtRef.current - Date.now());
+    if (remainingMs === 0) {
+      setChamberReading(null);
+      return undefined;
+    }
+
+    const chamberTimer = setTimeout(() => {
+      setChamberReading(null);
+    }, remainingMs);
+
+    return () => clearTimeout(chamberTimer);
+  }, [chamberReading?._id]);
 
   const handleStatusChange = useCallback((payload) => {
     if (typeof payload?.monitoringActive === 'boolean') {
@@ -145,7 +184,9 @@ function AuthenticatedApp() {
           fetchAnalysis(),
         ]);
         latestReadingIdRef.current = incoming._id;
+        chamberLiveExpiresAtRef.current = Date.now() + CHAMBER_FRESHNESS_MS;
         setLatestReading(incoming);
+        setChamberReading(incoming);
         setReadings(readingsRes.readings || []);
         setAnalysis(analysisRes.analysis || null);
         setAlertDismissed(false);
@@ -227,6 +268,7 @@ function AuthenticatedApp() {
       ) : activeTab === 'dashboard' ? (
         <DashboardPage
           latestReading={latestReading}
+          chamberReading={chamberReading}
           readings={readings}
           filteredReadings={filteredReadings}
           analysis={analysis}
@@ -238,7 +280,7 @@ function AuthenticatedApp() {
           onDismissAlert={() => setAlertDismissed(true)}
         />
       ) : activeTab === 'analysis' ? (
-        <AnalysisPage latestReading={latestReading} analysis={analysis} />
+        <AnalysisPage latestReading={chamberReading} analysis={analysis} />
       ) : (
         <HistoryPage
           readings={readings}

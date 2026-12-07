@@ -17,6 +17,8 @@ export default function HistoryPage({
         searchQuery={searchQuery}
         statusFilter={statusFilter}
         onStatusFilterChange={onStatusFilterChange}
+        defaultPageSize={10}
+        showPageSizeSelector
         title="Complete Reading History"
       />
     </div>

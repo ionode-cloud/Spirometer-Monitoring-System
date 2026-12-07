@@ -67,7 +67,7 @@ export default function ThreeChamberVisualizer({ latestReading }) {
           </p>
         </div>
         <span className="rounded-full bg-[#F2EFFE] px-3 py-1 text-xs font-semibold text-[#6D5BD0]">
-          {measuredValue !== null ? `Measured: ${measuredValue} cc/sec` : 'No Active Reading'}
+          {measuredValue !== null ? `Measured: ${measuredValue} cc/sec` : 'No Reading'}
         </span>
       </div>
 
