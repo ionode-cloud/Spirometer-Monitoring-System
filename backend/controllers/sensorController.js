@@ -7,8 +7,8 @@ const {
   buildAnalysis,
 } = require('../services/classificationService');
 const {
-  emitReadingToUser,
-  emitToUser,
+  broadcastReading,
+  broadcastEvent,
   getConnectedUserIds,
 } = require('../services/socketService');
 
@@ -148,16 +148,15 @@ async function resolveTargetUser(req) {
     if (byEmail) return byEmail;
   }
 
-  // Prefer a user who is currently connected to the dashboard via Socket.IO
   const connectedIds = getConnectedUserIds();
   if (connectedIds.length > 0) {
     const connectedUser = await User.findOne({ _id: { $in: connectedIds } })
-      .sort({ updatedAt: -1 })
+      .sort({ lastActiveAt: -1, updatedAt: -1 })
       .select('-password');
     if (connectedUser) return connectedUser;
   }
 
-  return User.findOne().sort({ updatedAt: -1, createdAt: -1 }).select('-password');
+  return User.findOne().sort({ lastActiveAt: -1, updatedAt: -1, createdAt: -1 }).select('-password');
 }
 
 function formatSensorReadingView(reading) {
@@ -198,18 +197,8 @@ function formatSensorReadingView(reading) {
 const getSensorData = async (req, res, next) => {
   try {
     const targetUser = await resolveTargetUser(req);
-    if (!targetUser) {
-      return res.status(200).json({
-        status: 'ready',
-        monitoringActive: true,
-        message: 'No registered user found yet. Register on the dashboard to record readings.',
-        latestReading: null,
-        readings: [],
-      });
-    }
-
-    const recentReadings = await SpirometerReading.find({ user: targetUser._id })
-      .sort({ recordedAt: -1, readingNumber: -1 })
+    const recentReadings = await SpirometerReading.find({})
+      .sort({ readingNumber: -1, recordedAt: -1 })
       .limit(15)
       .lean();
 
@@ -217,7 +206,7 @@ const getSensorData = async (req, res, next) => {
 
     return res.status(200).json({
       status: 'ok',
-      monitoringActive: targetUser.monitoringActive !== false,
+      monitoringActive: targetUser ? targetUser.monitoringActive !== false : true,
       totalReturned: formatted.length,
       latestReading: formatted[0] || null,
       readings: formatted,
@@ -230,13 +219,8 @@ const getSensorData = async (req, res, next) => {
 const receiveSensorReading = async (req, res, next) => {
   try {
     const targetUser = await resolveTargetUser(req);
-    if (!targetUser) {
-      return res.status(404).json({
-        message: 'No registered user found in database. Please create an account on the dashboard first.',
-      });
-    }
 
-    if (targetUser.monitoringActive === false) {
+    if (targetUser && targetUser.monitoringActive === false) {
       return res.status(409).json({
         message:
           'Spirometer monitoring is currently OFF. Click Start on the dashboard before sending sensor readings.',
@@ -256,7 +240,7 @@ const receiveSensorReading = async (req, res, next) => {
       });
     }
 
-    const latestForNumber = await SpirometerReading.findOne({ user: targetUser._id })
+    const latestForNumber = await SpirometerReading.findOne({})
       .sort({ readingNumber: -1 })
       .select('readingNumber')
       .lean();
@@ -265,7 +249,7 @@ const receiveSensorReading = async (req, res, next) => {
     const classified = classifyReading(parsed.measuredValue);
 
     const reading = await SpirometerReading.create({
-      user: targetUser._id,
+      ...(targetUser?._id ? { user: targetUser._id } : {}),
       readingNumber: nextReadingNumber,
       ...classified,
       tubeValues: parsed.tubeValues,
@@ -275,14 +259,15 @@ const receiveSensorReading = async (req, res, next) => {
       recordedAt: req.body?.recordedAt ? new Date(req.body.recordedAt) : new Date(),
     });
 
-    const orderedReadings = await SpirometerReading.find({ user: targetUser._id })
-      .sort({ recordedAt: -1, readingNumber: -1 })
+    const orderedReadings = await SpirometerReading.find({})
+      .sort({ readingNumber: -1, recordedAt: -1 })
       .lean();
 
     const plainReading = reading.toObject();
     const analysis = buildAnalysis(plainReading, orderedReadings);
 
-    emitReadingToUser(targetUser._id.toString(), {
+    // Broadcast to all connected dashboard users (new and existing)
+    broadcastReading({
       reading: plainReading,
       analysis,
     });
@@ -299,6 +284,7 @@ const receiveSensorReading = async (req, res, next) => {
 };
 
 const getSensorStatus = async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { lastActiveAt: new Date() });
   return res.status(200).json({
     monitoringActive: req.user.monitoringActive !== false,
   });
@@ -323,20 +309,16 @@ const setSensorStatus = async (req, res, next) => {
       });
     }
 
-    const updated = await User.findByIdAndUpdate(
-      req.user._id,
-      { monitoringActive: nextState },
-      { new: true }
-    ).select('monitoringActive');
+    await User.updateMany({}, { monitoringActive: nextState });
+    await User.updateOne({ _id: req.user._id }, { lastActiveAt: new Date() });
 
-    const monitoringActive = updated.monitoringActive !== false;
-    emitToUser(req.user._id.toString(), 'spirometer:monitoringStatus', {
-      monitoringActive,
+    broadcastEvent('spirometer:monitoringStatus', {
+      monitoringActive: nextState,
     });
 
     return res.status(200).json({
-      monitoringActive,
-      message: monitoringActive
+      monitoringActive: nextState,
+      message: nextState
         ? 'Spirometer sensor monitoring started.'
         : 'Spirometer sensor monitoring turned off.',
     });

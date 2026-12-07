@@ -2,9 +2,6 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 function signToken(userId) {
-  if (!process.env.JWT_SECRET) {
-    throw new Error('Server configuration error: JWT_SECRET is not set.');
-  }
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
@@ -39,10 +36,17 @@ const register = async (req, res, next) => {
       return res.status(409).json({ message: 'An account with this email already exists.' });
     }
 
+    const latestUserState = await User.findOne()
+      .sort({ updatedAt: -1 })
+      .select('monitoringActive')
+      .lean();
+
     const user = await User.create({
       name: String(name).trim(),
       email: normalizedEmail,
       password: String(password),
+      monitoringActive: latestUserState ? latestUserState.monitoringActive !== false : true,
+      lastActiveAt: new Date(),
     });
 
     const token = signToken(user._id);
@@ -51,9 +55,6 @@ const register = async (req, res, next) => {
       user: sanitizeUser(user),
     });
   } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'An account with this email already exists.' });
-    }
     if (error.name === 'ValidationError') {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Invalid registration data.';
       return res.status(400).json({ message: firstMsg });
@@ -76,6 +77,9 @@ const login = async (req, res, next) => {
     if (!user || !(await user.comparePassword(String(password)))) {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
+
+    user.lastActiveAt = new Date();
+    await user.save({ validateBeforeSave: false });
 
     const token = signToken(user._id);
     return res.status(200).json({

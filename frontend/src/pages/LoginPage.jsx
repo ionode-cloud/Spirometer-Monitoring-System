@@ -43,18 +43,12 @@ export default function LoginPage() {
         await register(name.trim(), email.trim(), password);
       }
     } catch (err) {
-      if (!err.response) {
-        setError(
-          'Unable to reach the server. Please verify your connection and backend API configuration.'
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-            (mode === 'login'
-              ? 'Unable to log in. Please verify your credentials.'
-              : 'Unable to register account. Please try again.')
-        );
-      }
+      setError(
+        err.response?.data?.message ||
+          (mode === 'login'
+            ? 'Unable to log in. Please verify your credentials.'
+            : 'Unable to register account. Please try again.')
+      );
     } finally {
       setSubmitting(false);
     }

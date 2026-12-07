@@ -18,10 +18,22 @@ const server = http.createServer(app);
 
 // Trust reverse proxy headers (required for HTTPS / WebSocket behind cloud proxies)
 app.set('trust proxy', 1);
+app.set('etag', false);
 
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json());
+
+// Prevent browsers or proxies from caching per-user API responses across accounts
+app.use('/api', (req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    Pragma: 'no-cache',
+    Expires: '0',
+    Vary: 'Authorization',
+  });
+  next();
+});
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({

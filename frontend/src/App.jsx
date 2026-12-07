@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { useSpirometerSocket } from './hooks/useSpirometerSocket';
 import {
@@ -40,6 +40,11 @@ function AuthenticatedApp() {
   const [statusFilter, setStatusFilter] = useState('');
   const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const latestReadingIdRef = useRef(null);
+
+  useEffect(() => {
+    latestReadingIdRef.current = latestReading?._id || null;
+  }, [latestReading?._id]);
 
   const loadAllData = useCallback(async () => {
     try {
@@ -70,6 +75,7 @@ function AuthenticatedApp() {
 
   const handleIncomingReading = useCallback((payload) => {
     if (!payload?.reading) return;
+    latestReadingIdRef.current = payload.reading._id;
     setLatestReading(payload.reading);
     if (payload.analysis) {
       setAnalysis(payload.analysis);
@@ -120,6 +126,37 @@ function AuthenticatedApp() {
     handleIncomingReading,
     handleStatusChange
   );
+
+  // Automatic fallback sync so UI always updates even if a cloud proxy blocks WebSockets
+  useEffect(() => {
+    if (!monitoringActive) return undefined;
+
+    const intervalMs = socketStatus === 'connected' ? 4000 : 2500;
+    const syncTimer = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const latestRes = await fetchLatestReading();
+        const incoming = latestRes?.reading;
+        if (!incoming?._id || incoming._id === latestReadingIdRef.current) {
+          return;
+        }
+        const [readingsRes, analysisRes] = await Promise.all([
+          fetchReadings(),
+          fetchAnalysis(),
+        ]);
+        latestReadingIdRef.current = incoming._id;
+        setLatestReading(incoming);
+        setReadings(readingsRes.readings || []);
+        setAnalysis(analysisRes.analysis || null);
+        setAlertDismissed(false);
+        setIsNewAlert(true);
+      } catch {
+        // Ignore transient background sync errors
+      }
+    }, intervalMs);
+
+    return () => clearInterval(syncTimer);
+  }, [monitoringActive, socketStatus]);
 
   const filteredReadings = useMemo(() => {
     return readings.filter((item) => {
@@ -215,7 +252,7 @@ function AuthenticatedApp() {
 }
 
 function AppGate() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -234,7 +271,7 @@ function AppGate() {
     return <LoginPage />;
   }
 
-  return <AuthenticatedApp />;
+  return <AuthenticatedApp key={user?.id || 'auth'} />;
 }
 
 export default function App() {

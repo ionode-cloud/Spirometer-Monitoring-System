@@ -1,6 +1,6 @@
 const SpirometerReading = require('../models/SpirometerReading');
 const { classifyReading, buildAnalysis } = require('../services/classificationService');
-const { emitReadingToUser } = require('../services/socketService');
+const { broadcastReading } = require('../services/socketService');
 
 const createReading = async (req, res, next) => {
   try {
@@ -17,7 +17,7 @@ const createReading = async (req, res, next) => {
       });
     }
 
-    const latestForNumber = await SpirometerReading.findOne({ user: req.user._id })
+    const latestForNumber = await SpirometerReading.findOne({})
       .sort({ readingNumber: -1 })
       .select('readingNumber')
       .lean();
@@ -35,19 +35,20 @@ const createReading = async (req, res, next) => {
       recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
     });
 
-    const orderedReadings = await SpirometerReading.find({ user: req.user._id })
-      .sort({ recordedAt: -1, readingNumber: -1 })
+    const orderedReadings = await SpirometerReading.find({})
+      .sort({ readingNumber: -1, recordedAt: -1 })
       .lean();
 
-    const analysis = buildAnalysis(reading.toObject(), orderedReadings);
+    const plainReading = reading.toObject();
+    const analysis = buildAnalysis(plainReading, orderedReadings);
 
-    emitReadingToUser(req.user._id.toString(), {
-      reading,
+    broadcastReading({
+      reading: plainReading,
       analysis,
     });
 
     return res.status(201).json({
-      reading,
+      reading: plainReading,
       analysis,
     });
   } catch (error) {
@@ -62,7 +63,7 @@ const createReading = async (req, res, next) => {
 const getReadings = async (req, res, next) => {
   try {
     const { search = '', status = '', limit } = req.query;
-    const query = { user: req.user._id };
+    const query = {};
 
     if (status && ['Very Poor', 'Average', 'Good', 'Very Good'].includes(status)) {
       query.performanceStatus = status;
@@ -84,13 +85,13 @@ const getReadings = async (req, res, next) => {
       query.$or = orConditions;
     }
 
-    let dbQuery = SpirometerReading.find(query).sort({ recordedAt: -1, readingNumber: -1 });
+    let dbQuery = SpirometerReading.find(query).sort({ readingNumber: -1, recordedAt: -1 });
     if (limit && Number.isFinite(Number(limit)) && Number(limit) > 0) {
       dbQuery = dbQuery.limit(Math.min(Number(limit), 500));
     }
 
     const readings = await dbQuery.lean();
-    const total = await SpirometerReading.countDocuments({ user: req.user._id });
+    const total = await SpirometerReading.countDocuments({});
 
     return res.status(200).json({
       readings,
@@ -103,8 +104,8 @@ const getReadings = async (req, res, next) => {
 
 const getLatestReading = async (req, res, next) => {
   try {
-    const latest = await SpirometerReading.findOne({ user: req.user._id })
-      .sort({ recordedAt: -1, readingNumber: -1 })
+    const latest = await SpirometerReading.findOne({})
+      .sort({ readingNumber: -1, recordedAt: -1 })
       .lean();
 
     return res.status(200).json({
@@ -117,8 +118,8 @@ const getLatestReading = async (req, res, next) => {
 
 const getAnalysis = async (req, res, next) => {
   try {
-    const orderedReadings = await SpirometerReading.find({ user: req.user._id })
-      .sort({ recordedAt: -1, readingNumber: -1 })
+    const orderedReadings = await SpirometerReading.find({})
+      .sort({ readingNumber: -1, recordedAt: -1 })
       .lean();
 
     const latestReading = orderedReadings[0] || null;

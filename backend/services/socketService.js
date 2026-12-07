@@ -72,9 +72,20 @@ function emitReadingToUser(userId, payload) {
   emitToUser(userId, 'spirometer:newReading', payload);
 }
 
+function broadcastEvent(eventName, payload) {
+  if (!ioInstance) return;
+  ioInstance.emit(eventName, payload);
+}
+
+function broadcastReading(payload) {
+  broadcastEvent('spirometer:newReading', payload);
+}
+
 module.exports = {
   initSocket,
   getConnectedUserIds,
   emitToUser,
   emitReadingToUser,
+  broadcastEvent,
+  broadcastReading,
 };

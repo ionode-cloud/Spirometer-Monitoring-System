@@ -16,6 +16,13 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ message: 'Authenticated user no longer exists.' });
     }
 
+    // Keep lastActiveAt fresh (throttled to 30s) so unauthenticated sensor calls target the active user
+    const now = Date.now();
+    const lastActiveMs = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
+    if (now - lastActiveMs > 30000) {
+      User.updateOne({ _id: user._id }, { lastActiveAt: new Date(now) }).catch(() => {});
+    }
+
     req.user = user;
     return next();
   } catch (error) {

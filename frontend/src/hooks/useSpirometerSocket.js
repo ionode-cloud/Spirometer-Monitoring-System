@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { getSocketUrl } from '../utils/network';
 
-const SOCKET_URL = getSocketUrl();
+const API_URL = import.meta.env.VITE_API_URL || '';
+const SOCKET_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (API_URL ? API_URL.replace(/\/api\/?$/, '') : 'http://localhost:5000');
 
 export function useSpirometerSocket(token, onNewReading, onStatusChange) {
   const [socketStatus, setSocketStatus] = useState('disconnected');

@@ -19,12 +19,8 @@ function getAllowedOrigins() {
 }
 
 function isOriginAllowed(origin) {
+  // Allow non-browser clients (Postman, curl, mobile/IoT controllers)
   if (!origin) return true;
-
-  // Enforce strict allowlist only when STRICT_CORS=true is explicitly set
-  if (process.env.STRICT_CORS !== 'true') {
-    return true;
-  }
 
   const normalized = normalizeOrigin(origin);
   const allowedOrigins = getAllowedOrigins();
@@ -33,11 +29,17 @@ function isOriginAllowed(origin) {
     return true;
   }
 
+  // Allow localhost / 127.0.0.1 on any port during development
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) {
     return true;
   }
 
-  if (/^https:\/\/([a-z0-9-]+\.)*ionode\.cloud$/i.test(normalized)) {
+  // Allow deployed HTTPS frontend subdomains on common hosting platforms
+  if (
+    /^https:\/\/([a-z0-9-]+\.)*(ionode\.cloud|vercel\.app|netlify\.app|onrender\.com|pages\.dev|railway\.app)$/i.test(
+      normalized
+    )
+  ) {
     return true;
   }
 
