@@ -1,18 +1,22 @@
 import axios from 'axios';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { getApiBaseUrl } from '../utils/network';
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getApiBaseUrl(),
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('spirometer_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  try {
+    const token = localStorage.getItem('spirometer_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore storage access restrictions
   }
   return config;
 });
@@ -25,8 +29,12 @@ api.interceptors.response.use(
     const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/register');
 
     if (status === 401 && !isAuthEndpoint) {
-      localStorage.removeItem('spirometer_token');
-      localStorage.removeItem('spirometer_user');
+      try {
+        localStorage.removeItem('spirometer_token');
+        localStorage.removeItem('spirometer_user');
+      } catch {
+        // Ignore storage access restrictions
+      }
       window.dispatchEvent(new Event('spirometer:unauthorized'));
     }
     return Promise.reject(error);

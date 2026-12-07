@@ -2,6 +2,9 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 function signToken(userId) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('Server configuration error: JWT_SECRET is not set.');
+  }
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
@@ -48,6 +51,9 @@ const register = async (req, res, next) => {
       user: sanitizeUser(user),
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'An account with this email already exists.' });
+    }
     if (error.name === 'ValidationError') {
       const firstMsg = Object.values(error.errors)[0]?.message || 'Invalid registration data.';
       return res.status(400).json({ message: firstMsg });

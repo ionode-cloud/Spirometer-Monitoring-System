@@ -7,9 +7,33 @@ const TOKEN_KEY = 'spirometer_token';
 const USER_KEY = 'spirometer_user';
 const TAB_KEY = 'spirometer_active_tab';
 
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage restrictions in private browsing
+  }
+}
+
+function removeStorage(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage restrictions in private browsing
+  }
+}
+
 function readStoredUser() {
   try {
-    const cached = localStorage.getItem(USER_KEY);
+    const cached = readStorage(USER_KEY);
     return cached ? JSON.parse(cached) : null;
   } catch {
     return null;
@@ -17,26 +41,26 @@ function readStoredUser() {
 }
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(() => readStorage(TOKEN_KEY));
   const [user, setUser] = useState(readStoredUser);
   // Only block rendering if a token exists without a cached user object
   const [loading, setLoading] = useState(() => {
-    const hasToken = Boolean(localStorage.getItem(TOKEN_KEY));
+    const hasToken = Boolean(readStorage(TOKEN_KEY));
     const hasUser = Boolean(readStoredUser());
     return hasToken && !hasUser;
   });
 
   const persistSession = useCallback((nextToken, nextUser) => {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    writeStorage(TOKEN_KEY, nextToken);
+    writeStorage(USER_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(TAB_KEY);
+    removeStorage(TOKEN_KEY);
+    removeStorage(USER_KEY);
+    removeStorage(TAB_KEY);
     if (window.location.pathname !== '/' || window.location.hash) {
       window.history.replaceState(null, '', '/');
     }

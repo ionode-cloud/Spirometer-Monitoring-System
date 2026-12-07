@@ -19,8 +19,12 @@ function getAllowedOrigins() {
 }
 
 function isOriginAllowed(origin) {
-  // Allow non-browser clients (Postman, curl, mobile/IoT controllers)
   if (!origin) return true;
+
+  // Enforce strict allowlist only when STRICT_CORS=true is explicitly set
+  if (process.env.STRICT_CORS !== 'true') {
+    return true;
+  }
 
   const normalized = normalizeOrigin(origin);
   const allowedOrigins = getAllowedOrigins();
@@ -29,12 +33,10 @@ function isOriginAllowed(origin) {
     return true;
   }
 
-  // Allow localhost / 127.0.0.1 on any port during development
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) {
     return true;
   }
 
-  // Allow deployed ionode.cloud frontend subdomains
   if (/^https:\/\/([a-z0-9-]+\.)*ionode\.cloud$/i.test(normalized)) {
     return true;
   }
