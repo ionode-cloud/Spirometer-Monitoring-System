@@ -18,6 +18,11 @@ const RECOMMENDATIONS_BY_STATUS = {
       'Follow breathing exercises and target schedules prescribed by your healthcare professional.',
       'If subsequent readings remain below 600 cc/sec or feel more difficult than usual, consult a healthcare professional for medical evaluation.',
     ],
+    associatedCondition: {
+      name: 'Pulmonary fibrosis',
+      note:
+        'Persistently low inspiratory performance may be associated with restrictive respiratory conditions such as Pulmonary fibrosis (informational reference only — not a diagnosis; clinical evaluation is required).',
+    },
   },
   Average: {
     headline: 'First Chamber Target Reached (600 cc/sec)',
@@ -168,6 +173,7 @@ function buildAnalysis(latestReading, orderedReadings = []) {
       headline: statusMeta.headline,
       summary: statusMeta.summary,
       guidance: statusMeta.guidance,
+      associatedCondition: statusMeta.associatedCondition || null,
       isWarning: latestReading.performanceStatus === 'Very Poor',
     },
     medicalDisclaimer: MEDICAL_DISCLAIMER,

@@ -140,6 +140,16 @@ export default function AnalysisPanel({ analysis, expanded = false }) {
                       <li key={tip}>{tip}</li>
                     ))}
                   </ul>
+                  {recs.associatedCondition && (
+                    <div className="mt-2 rounded-xl border border-red-200 bg-white/90 p-3 text-xs text-red-900">
+                      <span className="font-bold">
+                        Possible Associated Condition: {recs.associatedCondition.name}
+                      </span>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-700">
+                        {recs.associatedCondition.note}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

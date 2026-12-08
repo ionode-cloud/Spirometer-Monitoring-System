@@ -157,6 +157,17 @@ export default function RecommendationAlert({
                 ))}
               </ul>
 
+              {recs.associatedCondition && (
+                <div className="rounded-xl border border-red-200 bg-white/90 px-3 py-2 text-xs text-red-900">
+                  <span className="font-bold">
+                    Possible Associated Condition: {recs.associatedCondition.name}
+                  </span>
+                  <span className="ml-1.5 text-[11px] text-slate-600">
+                    — {recs.associatedCondition.note}
+                  </span>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-600">
                 <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
                   <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
