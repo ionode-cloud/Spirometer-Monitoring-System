@@ -159,14 +159,16 @@ export default function AnalysisPanel({ analysis, expanded = false }) {
 
       {/* Mandatory Medical Safety & Urgent Care Notice */}
       <div className="mt-4 space-y-2.5">
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <p>
-            <strong>Urgent Medical Guidance:</strong>{' '}
-            {analysis?.urgentWarning ||
-              'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.'}
-          </p>
-        </div>
+        {analysis?.performanceCategory === 'Very Poor' && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <p>
+              <strong>Urgent Medical Guidance:</strong>{' '}
+              {analysis?.urgentWarning ||
+                'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.'}
+            </p>
+          </div>
+        )}
 
         <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />

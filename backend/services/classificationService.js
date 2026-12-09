@@ -7,6 +7,13 @@ const CHAMBER_TARGETS = {
 const MEDICAL_DISCLAIMER =
   'Device performance categories reflect spirometer ball lift thresholds only and are not validated medical lung-health classifications or a substitute for clinical spirometry or medical evaluation. This system does not diagnose lung diseases, prescribe medications, or claim to treat respiratory conditions. Seek urgent medical attention immediately if you experience severe breathlessness, chest pain, dizziness, or bluish lips.';
 
+const PULMONARY_FIBROSIS_CONDITION = {
+  name: 'Pulmonary fibrosis',
+  rangeLabel: '300 to 600 cc/sec',
+  note:
+    'Readings between 300 and 600 cc/sec may be associated with restrictive respiratory conditions such as Pulmonary fibrosis (informational reference only — not a diagnosis; clinical evaluation is required).',
+};
+
 const RECOMMENDATIONS_BY_STATUS = {
   'Very Poor': {
     headline: 'Below First Chamber Target (600 cc/sec)',
@@ -18,11 +25,6 @@ const RECOMMENDATIONS_BY_STATUS = {
       'Follow breathing exercises and target schedules prescribed by your healthcare professional.',
       'If subsequent readings remain below 600 cc/sec or feel more difficult than usual, consult a healthcare professional for medical evaluation.',
     ],
-    associatedCondition: {
-      name: 'Pulmonary fibrosis',
-      note:
-        'Persistently low inspiratory performance may be associated with restrictive respiratory conditions such as Pulmonary fibrosis (informational reference only — not a diagnosis; clinical evaluation is required).',
-    },
   },
   Average: {
     headline: 'First Chamber Target Reached (600 cc/sec)',
@@ -119,8 +121,7 @@ function buildAnalysis(latestReading, orderedReadings = []) {
       comparison: null,
       recommendations: null,
       medicalDisclaimer: MEDICAL_DISCLAIMER,
-      urgentWarning:
-        'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.',
+      urgentWarning: null,
     };
   }
 
@@ -151,6 +152,8 @@ function buildAnalysis(latestReading, orderedReadings = []) {
   }
 
   const statusMeta = RECOMMENDATIONS_BY_STATUS[latestReading.performanceStatus];
+  const isPulmonaryFibrosisRange =
+    latestReading.measuredValue >= 300 && latestReading.measuredValue <= 600;
 
   return {
     hasData: true,
@@ -173,12 +176,14 @@ function buildAnalysis(latestReading, orderedReadings = []) {
       headline: statusMeta.headline,
       summary: statusMeta.summary,
       guidance: statusMeta.guidance,
-      associatedCondition: statusMeta.associatedCondition || null,
+      associatedCondition: isPulmonaryFibrosisRange ? PULMONARY_FIBROSIS_CONDITION : null,
       isWarning: latestReading.performanceStatus === 'Very Poor',
     },
     medicalDisclaimer: MEDICAL_DISCLAIMER,
     urgentWarning:
-      'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.',
+      latestReading.performanceStatus === 'Very Poor'
+        ? 'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.'
+        : null,
   };
 }
 

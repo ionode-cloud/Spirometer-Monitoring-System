@@ -169,10 +169,13 @@ export default function RecommendationAlert({
               )}
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-600">
-                <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
-                  <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
-                  {analysis.urgentWarning}
-                </span>
+                {status === 'Very Poor' && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
+                    {analysis.urgentWarning ||
+                      'Seek urgent medical attention for severe breathlessness, chest pain, or blue lips.'}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 text-slate-500">
                   <Info className="h-3.5 w-3.5" />
                   Device performance category only (not a medical diagnosis).
